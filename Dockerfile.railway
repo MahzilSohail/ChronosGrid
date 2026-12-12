@@ -1,0 +1,25 @@
+# Single-container build for Railway: runs the API (with embedded scheduler) and one worker.
+# Build context is the repo root.
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json tsconfig.base.json ./
+COPY server/package.json server/tsconfig.json ./server/
+COPY worker/package.json worker/tsconfig.json ./worker/
+RUN npm ci --workspace=server --workspace=worker --include-workspace-root
+COPY server/src ./server/src
+COPY worker/src ./worker/src
+RUN npm run build --workspace=server && npm run build --workspace=worker
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json ./
+COPY server/package.json ./server/
+COPY worker/package.json ./worker/
+RUN npm ci --workspace=server --workspace=worker --omit=dev
+COPY --from=builder /app/server/dist ./server/dist
+COPY --from=builder /app/worker/dist ./worker/dist
+COPY server/src/data/schema.sql ./server/dist/data/schema.sql
+EXPOSE 4000
+# Worker runs in the background; the API server stays as the main process.
+CMD ["sh", "-c", "node worker/dist/index.js & exec node server/dist/index.js"]
