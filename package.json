@@ -1,0 +1,29 @@
+{
+  "name": "distributed-job-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Distributed Job Scheduler with Multi-Tenant Fair Queuing & Observability Dashboard",
+  "workspaces": [
+    "client",
+    "server",
+    "worker"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=server",
+    "dev:scheduler": "npm run dev:scheduler --workspace=server",
+    "dev:worker": "npm run dev --workspace=worker",
+    "dev:client": "npm run dev --workspace=client",
+    "build": "npm run build --workspace=server && npm run build --workspace=worker && npm run build --workspace=client",
+    "lint": "eslint \"server/src/**/*.ts\" \"worker/src/**/*.ts\" \"client/src/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
+    "test": "npm test --workspace=server && npm test --workspace=worker",
+    "test:load": "npm run test:load --workspace=server"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^9.16.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  }
+}

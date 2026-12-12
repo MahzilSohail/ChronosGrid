@@ -1,0 +1,77 @@
+{
+  "title": "Distributed Job Scheduler Observability",
+  "uid": "djs-observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Jobs Scheduled / sec",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(jobs_scheduled_total[1m]))", "legendFormat": "Scheduled/s" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Jobs Completed vs Failed / sec",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "sum(rate(jobs_completed_total[1m]))", "legendFormat": "Completed/s" },
+        { "expr": "sum(rate(jobs_failed_total[1m]))", "legendFormat": "Failed/s" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Queue Depth",
+      "type": "stat",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "max(queue_depth)", "legendFormat": "Queue Depth" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Scheduler Leader Election (1 = Leader)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "scheduler_is_leader", "legendFormat": "{{node_id}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Job Execution Duration p95 (seconds)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(job_execution_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 Duration"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Active Jobs per Worker",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "worker_active_jobs", "legendFormat": "{{worker_id}}" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Dead-Letter Queue & Retries Total",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(jobs_retried_total)", "legendFormat": "Retries" },
+        { "expr": "sum(jobs_dlq_total)", "legendFormat": "DLQ" }
+      ]
+    }
+  ]
+}

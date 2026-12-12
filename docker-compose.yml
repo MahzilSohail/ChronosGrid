@@ -1,0 +1,132 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: scheduler_pass
+      POSTGRES_DB: job_scheduler
+    ports:
+      - '${PG_HOST_PORT:-15432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U scheduler -d job_scheduler']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '${REDIS_HOST_PORT:-16379}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      DATABASE_URL: postgresql://scheduler:scheduler_pass@postgres:5432/job_scheduler
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-prod-change-me-super-secret-key}
+      CORS_ORIGIN: '*'
+      ENABLE_EMBEDDED_SCHEDULER: 'false'
+    ports:
+      - '4000:4000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler-1:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: ['node', 'server/dist/schedulerMain.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://scheduler:scheduler_pass@postgres:5432/job_scheduler
+      REDIS_URL: redis://redis:6379
+      SCHEDULER_NODE_ID: scheduler-1
+      SCHEDULER_METRICS_PORT: 9101
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler-2:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: ['node', 'server/dist/schedulerMain.js']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://scheduler:scheduler_pass@postgres:5432/job_scheduler
+      REDIS_URL: redis://redis:6379
+      SCHEDULER_NODE_ID: scheduler-2
+      SCHEDULER_METRICS_PORT: 9101
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://scheduler:scheduler_pass@postgres:5432/job_scheduler
+      REDIS_URL: redis://redis:6379
+      WORKER_CONCURRENCY: 10
+      WORKER_METRICS_PORT: 9102
+    deploy:
+      replicas: 2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    ports:
+      - '3000:80'
+    depends_on:
+      - server
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '9090:9090'
+    depends_on:
+      - server
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - '3001:3000'
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
